@@ -3,4 +3,7 @@ coverage/
 dist/
 *.mp3
 .env
+.dev.vars*
+.wrangler/
+worker-configuration.d.ts
 .DS_Store

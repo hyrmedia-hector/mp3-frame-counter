@@ -1,4 +1,5 @@
 import { Readable } from "node:stream";
+import { finished } from "node:stream/promises";
 import multipart from "@fastify/multipart";
 import Fastify, { errorCodes } from "fastify";
 import { countFrames, InvalidMp3Error } from "./mp3.ts";
@@ -34,8 +35,13 @@ async function countUpload(stream: Readable, fileLimit: number): Promise<UploadR
   }
 }
 
-export function buildApp({ fileLimit = maxFileBytes } = {}) {
-  const app = Fastify();
+interface AppOptions {
+  fileLimit?: number;
+  pluginTimeout?: number;
+}
+
+export function buildApp({ fileLimit = maxFileBytes, ...options }: AppOptions = {}) {
+  const app = Fastify(options);
   app.removeAllContentTypeParsers();
   app.addContentTypeParser("audio/mpeg", (_request, payload, done) => done(null, payload));
   app.register(multipart, {
@@ -50,6 +56,12 @@ export function buildApp({ fileLimit = maxFileBytes } = {}) {
     request.log.error(error);
     return reply.code(500).send({ error: "Unable to process the upload." });
   });
+
+  app.get("/", async () => ({
+    endpoint: "POST /file-upload",
+    accepts: ["audio/mpeg", "multipart/form-data"],
+    fileField: "file",
+  }));
 
   app.post("/file-upload", async (request, reply) => {
     if (!request.headers["content-type"]) return reply.code(415).send(uploadTypeError);
@@ -78,6 +90,7 @@ export function buildApp({ fileLimit = maxFileBytes } = {}) {
         return reply.code(413).send({ error: "The file exceeds the upload size limit." });
       }
       if (request.isMultipart()) {
+        await finished(request.raw, { cleanup: true });
         return reply.code(400).send({ error: "Send a complete multipart form with one file." });
       }
       throw error;

@@ -2,7 +2,17 @@
 
 `POST /file-upload` counts complete MPEG-1 Layer III audio frames in one MP3 file. The TypeScript service reads the upload as a stream. It does not save the file.
 
-## Run the service
+## Try the live API
+
+The [public API](https://fh.hyrivera.com/) runs on Cloudflare Workers. Send one MP3 file to `https://fh.hyrivera.com/file-upload`.
+
+```sh
+curl -i -F 'file=@sample (2).mp3' https://fh.hyrivera.com/file-upload
+```
+
+The reference file returns HTTP 200 with `{"frameCount":6089}`. You can also send the file as the request body with the `audio/mpeg` content type.
+
+## Run the service locally
 
 Install Node.js 24 or later and npm. Then run these commands.
 
@@ -85,6 +95,14 @@ The parser checks frame boundaries. It does not decode the audio or verify the c
 npm run check
 ```
 
-This command runs the TypeScript compiler, Biome, and the Node.js tests. The tests create their own data. They require no audio tools or external files.
+This command generates the Worker types and runs the TypeScript compiler, Biome, and the Node.js tests. The tests start a local Worker and create their own data. They require no Cloudflare account, audio tools, or external files.
 
 Use `npm test` to run only the tests. Use `npm run format` to format the source files.
+
+## Run the Worker
+
+Use `npm run dev:worker` to run the same Fastify application in the local Workers runtime. Use the URL that Wrangler prints.
+
+The Worker initializes Fastify before it receives requests. It disables the Fastify plugin timer during startup because the Workers runtime restricts timers at that point.
+
+To deploy your own copy, change the custom domain in [wrangler.jsonc](wrangler.jsonc) to a hostname in your Cloudflare account. Sign in with `npx wrangler login`. Then run `npm run deploy`.
