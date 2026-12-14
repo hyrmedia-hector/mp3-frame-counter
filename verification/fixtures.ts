@@ -40,3 +40,15 @@ export function atLimit() {
     bare,
   ];
 }
+
+// 64 tag bytes plus 1,092,266 complete 96-byte frames fill exactly 100 MiB.
+export function denseAtLimit() {
+  const header = block(64, [0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 54]);
+  const frames = Buffer.alloc(1024 * mono.length, mono);
+  const bytes = 100 * 1024 * 1024 - header.length;
+  return [
+    header,
+    ...Array.from({ length: Math.floor(bytes / frames.length) }, () => frames),
+    frames.subarray(0, bytes % frames.length),
+  ];
+}

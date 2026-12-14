@@ -16,7 +16,7 @@ The bit rate and padding can change with each frame. At 48 kHz, a frame at 32 ki
 
 ## What happens when the upload ends
 
-A network chunk can end in the middle of a header or a frame. The parser keeps the partial header or the number of bytes left in the frame. It can continue when the next chunk arrives.
+After the first frame, the parser reads complete headers in place. A network chunk can end in the middle of a header or a frame. The parser keeps the partial header or the number of bytes left in the frame. It can continue when the next chunk arrives.
 
 The parser skips a final ID3v1 tag. If the file ends inside a frame or tag, the API returns [HTTP 422](../api.md#errors). A count of the preceding frames would hide the incomplete upload.
 

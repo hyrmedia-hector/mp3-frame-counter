@@ -48,20 +48,20 @@ If a fault no longer applies to the source, find the equivalent operation. Chang
 
 ## Coverage and source changes
 
-The last review of [src/mp3.ts](../../../src/mp3.ts) used commit `611daf590b7301b7af71db522730add9c99587d4`.
+The last review of [src/mp3.ts](../../../src/mp3.ts) used commit `c78e63bb8caf6a7062a71f3824b72cd42be92dcb`.
 
-| Function         | Coverage                                                                                        |
-| ---------------- | ----------------------------------------------------------------------------------------------- |
-| `readHeader`     | Frame length, padding, and the position of the mono or stereo marker                            |
-| `id3PayloadSize` | The two nonzero size bytes for the 129-byte tag payload                                         |
-| `countFrames`    | Partial headers, skipped bytes, the first index, the final tag, incomplete input, and the count |
+| Function         | Coverage                                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `frameSize`      | Frame length and padding for complete and split headers                                                            |
+| `id3PayloadSize` | The two nonzero size bytes for the 129-byte tag payload                                                            |
+| `countFrames`    | Direct header reads, partial headers, mono and stereo index positions, final tags, incomplete input, and the count |
 
 Check for changes since that review.
 
 ```sh
-git diff 611daf590b7301b7af71db522730add9c99587d4 -- src/mp3.ts
+git diff c78e63bb8caf6a7062a71f3824b72cd42be92dcb -- src/mp3.ts
 ```
 
-In a shallow clone, compare `git hash-object src/mp3.ts` with `ef9a2aeedfb387a1e277f224f7e08f5e84fdfe55`. Review each difference.
+In a shallow clone, compare `git hash-object src/mp3.ts` with `1b173cd887d655c3ce872484653183c8ffc244f0`. Review each difference.
 
 For an intended change, confirm the new behavior first. Update the streams, table, case totals, and fault checks together. Check a broken copy and the restored code. Update the review commit and file hash only after you confirm that the checks describe the committed code.

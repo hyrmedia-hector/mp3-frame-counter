@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { unstable_dev } from "wrangler";
 import { type RecordCheck, sha256, verify } from "./evidence.ts";
-import { atLimit, bare, indexedMono, tagged } from "./fixtures.ts";
+import { atLimit, bare, denseAtLimit, indexedMono, tagged } from "./fixtures.ts";
 
 const boundary = "mp3-verification";
 const multipart = `multipart/form-data; boundary=${boundary}`;
@@ -142,8 +142,10 @@ async function drive(runtime: string, origin: string, record: RecordCheck) {
     const error = { error: "The file exceeds the upload size limit." };
     await check("raw-limit", 200, { frameCount: 2 }, raw(...exact));
     await check("raw-over", 413, error, raw(...over));
-    await check("form-limit", 200, { frameCount: 2 }, form("file", exact));
-    await check("form-over", 413, error, form("file", over));
+    const dense = denseAtLimit();
+    assert.equal(byteLength(dense), 104857600);
+    await check("form-limit", 200, { frameCount: 1092266 }, form("file", dense));
+    await check("form-over", 413, error, form("file", [...dense, Buffer.from([0])]));
   }
   assert.equal(checked, requests.get(feature));
   process.stdout.write(`${runtime} passed ${checked} HTTP checks.\n`);
