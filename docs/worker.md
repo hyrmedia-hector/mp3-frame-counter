@@ -1,8 +1,8 @@
 # Run or deploy the Cloudflare Worker
 
-Use the [local setup instructions](../README.md#run-the-service-locally) through `npm ci`. The [Worker](../src/worker.ts) runs the same Fastify application as the Node.js server.
+Use the [local setup instructions](../README.md#run-the-service-locally) through `npm ci`. The [Worker](../src/worker.ts) handles requests with the Cloudflare Fetch API. The local Node.js server uses Fastify. Both call the same [upload handler](../src/upload.ts).
 
-The Worker initializes Fastify before the first request. It disables the Fastify plugin timer because the Worker runtime restricts timers during startup.
+The Worker reads up to 64 KiB at a time. Each read combines small network chunks before the upload handler processes them.
 
 ## Run the Worker locally
 

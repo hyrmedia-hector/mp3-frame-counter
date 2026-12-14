@@ -13,7 +13,7 @@ The request contains one MPEG-1 Layer III file. The service accepts either reque
 | `multipart/form-data` | One file part named `file`. The content type includes the form boundary. |
 | `audio/mpeg`          | The MP3 bytes. The file name is optional.                                |
 
-The file limit is 100 MiB, or 104,857,600 bytes. The service excludes form headers and boundaries from the file size. A proxy can apply a separate limit to the entire request.
+The file limit is 100 MiB, or 104,857,600 bytes. Form headers and boundaries do not count toward the file size. The entire multipart body must fit within 100 MiB plus 64 KiB. A proxy can apply a separate limit to the entire request.
 
 The parser supports sample rates of 32, 44.1, and 48 kHz. The bit rate can change between frames. Free-format streams lack the bit rate that the parser needs to calculate the frame length.
 
@@ -27,6 +27,8 @@ An HTTP 200 response contains the integer `frameCount`. It counts [complete audi
 
 ### Errors
 
+The service checks the file size even after it detects an invalid frame. If the file exceeds the limit, HTTP 413 takes priority over HTTP 422.
+
 An error response contains an `error` string. An incomplete final frame gives HTTP 422, even if the file starts with complete frames.
 
 ```json
@@ -36,7 +38,7 @@ An error response contains an `error` string. An incomplete final frame gives HT
 | HTTP status | Cause                                                                                             |
 | ----------- | ------------------------------------------------------------------------------------------------- |
 | 400         | The form is incomplete, has extra parts, or lacks a file in the `file` field.                     |
-| 413         | The file exceeds 100 MiB.                                                                         |
+| 413         | The file or the multipart body exceeds its size limit.                                            |
 | 415         | The request has no `Content-Type` header or specifies an unsupported type.                        |
 | 422         | The file has no audio frames, uses an unsupported format, or contains invalid or incomplete data. |
 | 500         | The service encountered an unexpected error during the upload.                                    |

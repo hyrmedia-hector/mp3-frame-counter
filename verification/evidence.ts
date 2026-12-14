@@ -21,6 +21,7 @@ export async function verify(name: string, run: (record: RecordCheck) => Promise
     "package-lock.json",
     "wrangler.jsonc",
     "src/app.ts",
+    "src/upload.ts",
     "src/server.ts",
     "src/worker.ts",
     "src/mp3.ts",

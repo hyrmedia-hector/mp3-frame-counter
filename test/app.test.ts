@@ -124,3 +124,41 @@ await test("answers chunked requests after early parse errors", { timeout: 5000 
     }),
   );
 });
+
+await test("rejects incomplete requests early and closes the connection", async (t) => {
+  const app = buildApp({ fileLimit: frame.length });
+  t.after(() => app.close());
+  const origin = await app.listen({ host: "127.0.0.1", port: 0 });
+  const cases = [
+    ["audio/mpeg", frame.length + 1, Buffer.alloc(0), 413],
+    [multipartType, 1024 * 1024, Buffer.alloc(0), 413],
+    [multipartType, undefined, file("file", Buffer.concat([frame, frame])), 413],
+    [multipartType, undefined, Buffer.alloc(128 * 1024), 413],
+    [multipartType, undefined, file("audio", frame), 400],
+    [multipartType, undefined, Buffer.concat([file("file", frame), file("file", frame)]), 400],
+    ["text/plain", 1024 * 1024, Buffer.alloc(0), 415],
+  ] as const;
+  await Promise.all(
+    cases.map(async ([type, length, start, status]) => {
+      const outgoing = request(`${origin}/file-upload`, {
+        method: "POST",
+        headers: {
+          "content-type": type,
+          ...(length ? { "content-length": length } : { "transfer-encoding": "chunked" }),
+        },
+      });
+      try {
+        const response = once(outgoing, "response", { signal: AbortSignal.timeout(2500) });
+        outgoing.flushHeaders();
+        if (start.length) outgoing.write(start);
+        const [incoming] = await response;
+        const body = JSON.parse(await text(incoming));
+        assert.equal(incoming.statusCode, status);
+        assert.equal(incoming.headers.connection, "close");
+        assert.equal(typeof body.error, "string");
+      } finally {
+        outgoing.destroy();
+      }
+    }),
+  );
+});

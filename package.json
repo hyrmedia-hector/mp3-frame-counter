@@ -19,7 +19,7 @@
     "check": "npm run typecheck && npm run format:check && npm run lint && npm test"
   },
   "dependencies": {
-    "@fastify/multipart": "^10.1.10",
+    "@fastify/busboy": "^3.2.7",
     "fastify": "^5.12.9"
   },
   "devDependencies": {
