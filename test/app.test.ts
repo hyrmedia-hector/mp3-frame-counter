@@ -40,8 +40,23 @@ test("accepts raw and multipart uploads at the inclusive file limit", async (t) 
       payload,
     });
     assert.equal(response.statusCode, 200, response.body);
+    assert.match(String(response.headers["content-type"]), /^application\/json\b/);
     assert.deepEqual(response.json(), { frameCount: 1 });
   }
+});
+
+test("reports a truncated final frame instead of a partial count", async (t) => {
+  const app = buildApp();
+  t.after(() => app.close());
+
+  const response = await app.inject({
+    method: "POST",
+    url: "/file-upload",
+    headers: { "content-type": multipartType },
+    payload: form(file("file", Buffer.concat([frame, frame.subarray(0, -1)]))),
+  });
+  assert.equal(response.statusCode, 422);
+  assert.match(response.json().error, /truncated/i);
 });
 
 test("reports unsupported types, invalid MP3s, and malformed multipart uploads", async (t) => {

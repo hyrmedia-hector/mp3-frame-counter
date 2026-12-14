@@ -1,6 +1,6 @@
 import { Readable } from "node:stream";
 import multipart from "@fastify/multipart";
-import Fastify from "fastify";
+import Fastify, { errorCodes } from "fastify";
 import { countFrames, InvalidMp3Error } from "./mp3.ts";
 
 const maxFileBytes = 100 * 1024 * 1024;
@@ -8,25 +8,29 @@ const uploadTypeError = { error: "Use multipart/form-data or audio/mpeg." };
 
 class FileTooLargeError extends Error {}
 
-async function countUpload(stream: Readable, fileLimit: number): Promise<number | null> {
+type UploadResult = { frameCount: number } | { error: string };
+
+async function countUpload(stream: Readable, fileLimit: number): Promise<UploadResult> {
   let bytes = 0;
 
-  async function* limitedChunks() {
+  function checkSize(chunk: Uint8Array) {
+    bytes += chunk.byteLength;
+    if (bytes > fileLimit) throw new FileTooLargeError();
+  }
+
+  async function* limitedChunks(): AsyncGenerator<Uint8Array> {
     for await (const chunk of stream.iterator({ destroyOnReturn: false })) {
-      bytes += chunk.length;
-      if (bytes > fileLimit) throw new FileTooLargeError();
+      checkSize(chunk);
       yield chunk;
     }
   }
 
   try {
-    return await countFrames(limitedChunks());
+    return { frameCount: await countFrames(limitedChunks()) };
   } catch (error) {
     if (!(error instanceof InvalidMp3Error)) throw error;
-    // Finish reading so an invalid header cannot hide an oversized or malformed upload.
-    for await (const _chunk of limitedChunks()) {
-    }
-    return null;
+    for await (const chunk of stream.iterator({ destroyOnReturn: false })) checkSize(chunk);
+    return { error: error.message };
   }
 }
 
@@ -40,11 +44,7 @@ export function buildApp({ fileLimit = maxFileBytes } = {}) {
   });
 
   app.setErrorHandler((error, request, reply) => {
-    if (
-      error instanceof Error &&
-      "code" in error &&
-      error.code === "FST_ERR_CTP_INVALID_MEDIA_TYPE"
-    ) {
+    if (error instanceof errorCodes.FST_ERR_CTP_INVALID_MEDIA_TYPE) {
       return reply.code(415).send(uploadTypeError);
     }
     request.log.error(error);
@@ -54,7 +54,7 @@ export function buildApp({ fileLimit = maxFileBytes } = {}) {
   app.post("/file-upload", async (request, reply) => {
     if (!request.headers["content-type"]) return reply.code(415).send(uploadTypeError);
 
-    let frameCount: number | null | undefined;
+    let result: UploadResult | undefined;
     try {
       if (request.isMultipart()) {
         for await (const part of request.parts()) {
@@ -63,30 +63,31 @@ export function buildApp({ fileLimit = maxFileBytes } = {}) {
             part.file.resume();
             continue;
           }
-          frameCount = await countUpload(part.file, fileLimit);
+          result = await countUpload(part.file, fileLimit);
           if (part.file.truncated) throw new FileTooLargeError();
         }
       } else {
         const stream = request.body instanceof Readable ? request.body : request.raw;
         const contentLength = Number(request.headers["content-length"]);
         if (contentLength > fileLimit) throw new FileTooLargeError();
-        frameCount = await countUpload(stream, fileLimit);
+        result = await countUpload(stream, fileLimit);
       }
     } catch (error) {
       request.raw.resume();
       if (error instanceof FileTooLargeError) {
         return reply.code(413).send({ error: "The file exceeds the upload size limit." });
       }
-      return reply.code(400).send({ error: "The upload is incomplete or malformed." });
+      if (request.isMultipart()) {
+        return reply.code(400).send({ error: "Send a complete multipart form with one file." });
+      }
+      throw error;
     }
 
-    if (frameCount === undefined) {
+    if (!result) {
       return reply.code(400).send({ error: 'Upload one file in the "file" field.' });
     }
-    if (frameCount === null) {
-      return reply.code(422).send({ error: "Upload a valid MPEG-1 Layer III MP3 file." });
-    }
-    return { frameCount };
+    if ("error" in result) return reply.code(422).send(result);
+    return result;
   });
 
   return app;
