@@ -25,14 +25,11 @@ function form(...parts: Buffer[]) {
   return Buffer.concat([...parts, Buffer.from(`--${boundary}--\r\n`)]);
 }
 
-test("accepts raw and multipart uploads at the inclusive file limit", async (t) => {
+await test("accepts raw and multipart uploads at the inclusive file limit", async (t) => {
   const app = buildApp({ fileLimit: frame.length });
   t.after(() => app.close());
 
-  for (const [type, payload] of [
-    ["audio/mpeg", frame],
-    [multipartType, form(file("file", frame))],
-  ] as const) {
+  async function checkUpload(type: string, payload: Buffer) {
     const response = await app.inject({
       method: "POST",
       url: "/file-upload",
@@ -43,9 +40,12 @@ test("accepts raw and multipart uploads at the inclusive file limit", async (t) 
     assert.match(String(response.headers["content-type"]), /^application\/json\b/);
     assert.deepEqual(response.json(), { frameCount: 1 });
   }
+
+  await checkUpload("audio/mpeg", frame);
+  await checkUpload(multipartType, form(file("file", frame)));
 });
 
-test("reports a truncated final frame instead of a partial count", async (t) => {
+await test("reports a truncated final frame instead of a partial count", async (t) => {
   const app = buildApp();
   t.after(() => app.close());
 
@@ -59,14 +59,14 @@ test("reports a truncated final frame instead of a partial count", async (t) => 
   assert.match(response.json().error, /truncated/i);
 });
 
-test("reports unsupported types, invalid MP3s, and malformed multipart uploads", async (t) => {
+await test("reports unsupported types, invalid MP3s, and malformed multipart uploads", async (t) => {
   const app = buildApp();
   t.after(() => app.close());
 
   const noType = await app.inject({ method: "POST", url: "/file-upload" });
   assert.equal(noType.statusCode, 415);
 
-  for (const [type, payload, status] of [
+  const cases = [
     ["text/plain", frame, 415],
     ["application/json", Buffer.from("invalid JSON"), 415],
     ["audio/mpeg", Buffer.alloc(0), 422],
@@ -77,44 +77,50 @@ test("reports unsupported types, invalid MP3s, and malformed multipart uploads",
     [multipartType, form(file("file", frame), file("file", frame)), 400],
     [multipartType, file("file", frame), 400],
     ["multipart/form-data", frame, 400],
-  ] as const) {
-    const response = await app.inject({
-      method: "POST",
-      url: "/file-upload",
-      headers: { "content-type": type },
-      payload,
-    });
-    assert.equal(response.statusCode, status, response.body);
-    assert.equal(typeof response.json().error, "string");
-  }
+  ] as const;
+
+  await Promise.all(
+    cases.map(async ([type, payload, status]) => {
+      const response = await app.inject({
+        method: "POST",
+        url: "/file-upload",
+        headers: { "content-type": type },
+        payload,
+      });
+      assert.equal(response.statusCode, status, response.body);
+      assert.equal(typeof response.json().error, "string");
+    }),
+  );
 });
 
-test("answers chunked requests even when parsing fails before the body ends", {
-  timeout: 5000,
-}, async (t) => {
+await test("answers chunked requests after early parse errors", { timeout: 5000 }, async (t) => {
   const app = buildApp({ fileLimit: frame.length });
   t.after(() => app.close());
   const origin = await app.listen({ host: "127.0.0.1", port: 0 });
   const oversized = Buffer.alloc(32 * 1024);
 
-  for (const [type, payload, status] of [
+  const cases = [
     ["audio/mpeg", frame, 200],
     ["audio/mpeg", oversized, 413],
     ["audio/mpeg", Buffer.concat([frame, frame]), 413],
     [multipartType, form(file("file", oversized)), 413],
     [multipartType, file("file", frame), 400],
     [multipartType, form(file("wrong", frame)), 400],
-  ] as const) {
-    const outgoing = request(`${origin}/file-upload`, {
-      method: "POST",
-      headers: { "content-type": type, "transfer-encoding": "chunked" },
-    });
-    const response = once(outgoing, "response");
-    Readable.from([payload.subarray(0, 3), payload.subarray(3)]).pipe(outgoing);
-    const [incoming] = await response;
-    const json = JSON.parse(await text(incoming));
-    assert.equal(incoming.statusCode, status, JSON.stringify(json));
-    if (status === 200) assert.deepEqual(json, { frameCount: 1 });
-    else assert.equal(typeof json.error, "string");
-  }
+  ] as const;
+
+  await Promise.all(
+    cases.map(async ([type, payload, status]) => {
+      const outgoing = request(`${origin}/file-upload`, {
+        method: "POST",
+        headers: { "content-type": type, "transfer-encoding": "chunked" },
+      });
+      const response = once(outgoing, "response");
+      Readable.from([payload.subarray(0, 3), payload.subarray(3)]).pipe(outgoing);
+      const [incoming] = await response;
+      const json = JSON.parse(await text(incoming));
+      assert.equal(incoming.statusCode, status, JSON.stringify(json));
+      if (status === 200) assert.deepEqual(json, { frameCount: 1 });
+      else assert.equal(typeof json.error, "string");
+    }),
+  );
 });

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { unstable_dev } from "wrangler";
 
-test("the Worker serves both upload formats and rejects a second file", async (t) => {
+await test("the Worker serves both upload formats and rejects a second file", async (t) => {
   const worker = await unstable_dev("src/worker.ts", {
     local: true,
     port: 0,
@@ -18,12 +18,14 @@ test("the Worker serves both upload formats and rejects a second file", async (t
   const form = new FormData();
   form.append("file", audio, "audio.mp3");
 
-  for (const body of [audio, form]) {
-    const response = await fetch(url, { method: "POST", body });
-    assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { frameCount: 1 });
+  async function checkUpload(body: Blob | FormData) {
+    const upload = await fetch(url, { method: "POST", body });
+    assert.equal(upload.status, 200);
+    assert.deepEqual(await upload.json(), { frameCount: 1 });
   }
 
+  await checkUpload(audio);
+  await checkUpload(form);
   form.append("file", new Blob([new Uint8Array(1024 * 1024)]), "extra.mp3");
   const response = await fetch(url, { method: "POST", body: form });
   assert.equal(response.status, 400);

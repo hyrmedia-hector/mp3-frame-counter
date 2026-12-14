@@ -37,7 +37,7 @@ function id3PayloadSize(header: Buffer): number {
     throw new InvalidMp3Error("Invalid ID3v2 tag header.");
   }
 
-  const size = sizeBytes.reduce((size, byte) => size * 128 + byte, 0);
+  const size = sizeBytes.reduce((total, byte) => total * 128 + byte, 0);
   const hasFooter = version === 4 && (flags & 0x10) !== 0;
   return hasFooter ? size + 10 : size;
 }

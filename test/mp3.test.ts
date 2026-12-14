@@ -14,7 +14,7 @@ function frame(length = 417, rate = 0x90, mode = 0, flags = 0xfb) {
   return bytes;
 }
 
-test("counts frames with different rates and padding across single-byte chunks", async () => {
+await test("counts frames with different rates and padding across single-byte chunks", async () => {
   const first = frame();
   first.set([0xff, 0xfb, 0x90, 0], 100);
   const padded = frame(385, 0x96);
@@ -22,7 +22,7 @@ test("counts frames with different rates and padding across single-byte chunks",
   assert.equal(await countFrames(chunks(Buffer.concat([first, padded, variable]), 1)), 3);
 });
 
-test("skips ID3v2 metadata with a synchsafe size and footer, and trailing ID3v1", async () => {
+await test("skips ID3v2 metadata with a synchsafe size and footer, and trailing ID3v1", async () => {
   const header = Buffer.from([0x49, 0x44, 0x33, 4, 0, 0x10, 0, 0, 1, 1]);
   const metadata = Buffer.alloc(129, 0xff);
   const footer = Buffer.from(header);
@@ -35,7 +35,7 @@ test("skips ID3v2 metadata with a synchsafe size and footer, and trailing ID3v1"
   await assert.rejects(countFrames(chunks(Buffer.concat([input, Buffer.of(1)]))), InvalidMp3Error);
 });
 
-test("excludes a leading Xing or Info index at the expected offset", async () => {
+await test("excludes a leading Xing or Info index at the expected offset", async () => {
   const stereo = frame();
   stereo.write("Xing", 36);
   stereo.writeUInt32BE(1, 40);
@@ -52,23 +52,23 @@ test("excludes a leading Xing or Info index at the expected offset", async () =>
   assert.equal(await countFrames(chunks(misplaced)), 1);
 });
 
-test("a CRC does not move the Xing or Info marker in a LAME index frame", async () => {
+await test("a CRC does not move the Xing or Info marker in a LAME index frame", async () => {
   const stereo = frame(417, 0x90, 0x64, 0xfa);
   stereo.write("Xing", 36);
   const mono = frame(417, 0x90, 0xc0, 0xfa);
   mono.write("Info", 21);
-  for (const index of [stereo, mono]) {
-    assert.equal(await countFrames(chunks(Buffer.concat([index, frame()]))), 1);
-  }
+
+  assert.equal(await countFrames(chunks(Buffer.concat([stereo, frame()]))), 1);
+  assert.equal(await countFrames(chunks(Buffer.concat([mono, frame()]))), 1);
 });
 
-test("rejects an index frame without any audio", async () => {
+await test("rejects an index frame without any audio", async () => {
   const index = frame();
   index.write("Xing", 36);
   await assert.rejects(countFrames(chunks(index)), InvalidMp3Error);
 });
 
-test("rejects missing, unsupported, corrupt, and incomplete frame data", async () => {
+await test("rejects missing, unsupported, corrupt, and incomplete frame data", async () => {
   const inputs = [
     Buffer.alloc(0),
     Buffer.from("not an MP3"),
@@ -83,7 +83,7 @@ test("rejects missing, unsupported, corrupt, and incomplete frame data", async (
     frame().subarray(0, -1),
     Buffer.concat([frame(), Buffer.from("junk"), frame()]),
   ];
-  for (const input of inputs) {
-    await assert.rejects(countFrames(chunks(input, 7)), InvalidMp3Error);
-  }
+  await Promise.all(
+    inputs.map((input) => assert.rejects(countFrames(chunks(input, 7)), InvalidMp3Error)),
+  );
 });

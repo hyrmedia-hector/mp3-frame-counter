@@ -4,18 +4,16 @@
   "private": true,
   "description": "Count MPEG-1 Layer III audio frames in an MP3 upload.",
   "type": "module",
-  "engines": {
-    "node": ">=24"
-  },
   "scripts": {
     "start": "node src/server.ts",
     "dev:worker": "wrangler dev",
     "deploy": "wrangler deploy",
     "test": "node --test test/*.test.ts",
     "typecheck": "wrangler types && tsc --noEmit",
-    "lint": "biome check .",
-    "format": "biome format --write .",
-    "check": "npm run typecheck && npm run lint && npm test"
+    "lint": "oxlint . && biome check .",
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check .",
+    "check": "npm run typecheck && npm run format:check && npm run lint && npm test"
   },
   "dependencies": {
     "@fastify/multipart": "^10.1.10",
@@ -24,7 +22,13 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
     "@types/node": "^24.19.5",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "oxlint-tsgolint": "^7.0.2009",
     "typescript": "^7.0.2",
     "wrangler": "^4.173.1"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }

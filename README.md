@@ -95,9 +95,12 @@ The parser checks frame boundaries. It does not decode the audio or verify the c
 npm run check
 ```
 
-This command generates the Worker types and runs the TypeScript compiler, Biome, and the Node.js tests. The tests start a local Worker and create their own data. They require no Cloudflare account, audio tools, or external files.
+This command generates the Worker types, checks TypeScript, verifies formatting, runs both linters, and runs the tests. GitHub Actions runs the same command.
 
-Use `npm test` to run only the tests. Use `npm run format` to format the source files.
+- Use `npm run format` to format files with Oxfmt.
+- Use `npm run format:check` to check formatting without changing files.
+- Use `npm run lint` to run type-aware Oxlint and Biome. Biome also checks import order.
+- Use `npm test` to run the Node.js tests. They start a local Worker and create their own data. They require no Cloudflare account, audio tools, or external files.
 
 ## Run the Worker
 
