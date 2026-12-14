@@ -1,25 +1,32 @@
 # Correct an invalid upload
 
-A client can identify a type error or an incomplete file and then send a valid file.
+A client can correct a failed upload and send a complete file to the same instance.
 
 ## Sub-features
 
-- `wrong-type` rejects an unsupported content type.
-- `short-raw` and `short-form` reject the same incomplete frame in both formats.
-- `recovery` accepts the next complete upload.
+The driver checks each failure and the next valid upload.
+
+- `wrong-type` sends a valid MP3 as `text/plain`.
+- `short-raw` and `short-form` omit the last byte of the second frame.
+- `recovery` sends the complete file.
 
 ## How to get to it (user POV)
 
-Send `POST /file-upload` with an incorrect type, an incomplete raw body or an incomplete file in a form. Then send a complete raw file.
+Send an invalid request to `POST /file-upload`. Correct the content type or file, then repeat the request.
 
 ## Driving it with the HTTP driver
 
-**Preconditions** Use the [baseline](README.md#baseline). Run `npm run verify:api -- errors`.
+1. Check the [prerequisites](README.md#baseline).
+2. Run `npm run verify:api -- errors`.
+3. Compare the responses in request order.
 
-- **Type** Send a valid file as `text/plain`. Expect HTTP 415 and a message with both supported types.
-- **Truncation** Remove the last byte of the second frame. Send the remaining 240 bytes by each method. Expect HTTP 422 and `{"error":"Truncated MP3 data."}` for each.
-- **Recovery** Send all 241 bytes to the same instance. Expect HTTP 200 and `{"frameCount":2}`.
+| Request                             | HTTP status | Response body                                        |
+| ----------------------------------- | ----------: | ---------------------------------------------------- |
+| Unsupported content type            |         415 | `{"error":"Use multipart/form-data or audio/mpeg."}` |
+| First 240 bytes as the request body |         422 | `{"error":"Truncated MP3 data."}`                    |
+| First 240 bytes in a form           |         422 | `{"error":"Truncated MP3 data."}`                    |
+| All 241 bytes as the request body   |         200 | `{"frameCount":2}`                                   |
 
 ## Gotchas
 
-Keep the form boundary intact. An incomplete form and an incomplete MP3 are different errors. A partial count is a failure.
+Keep the form boundary intact. An incomplete form gives HTTP 400. An incomplete MP3 in a complete form gives HTTP 422.

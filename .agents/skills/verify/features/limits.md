@@ -1,23 +1,25 @@
 # Check the file size limit
 
-Clients can send a file of up to 100 MiB by either upload method.
+The service accepts files up to 100 MiB in either upload format.
 
 ## Sub-features
 
-- `raw-limit` and `form-limit` accept a file of exactly 104,857,600 bytes.
-- `raw-over` and `form-over` reject one additional byte.
+The driver checks the limit and the next byte.
+
+- `raw-limit` and `form-limit` send exactly 104,857,600 file bytes.
+- `raw-over` and `form-over` add one byte to the file.
 
 ## How to get to it (user POV)
 
-Send `POST /file-upload` with the MP3 as the request body or as the `file` part of a form.
+Send the MP3 to `POST /file-upload` as the request body or in the `file` form field.
 
 ## Driving it with the HTTP driver
 
-**Preconditions** Use the [baseline](README.md#baseline). Run `npm run verify:api -- limits`.
-
-- **At the limit** Send the file with a large ID3v2 tag and two audio frames by each method. Expect HTTP 200 and `{"frameCount":2}`.
-- **Over the limit** Add one byte to the file. Repeat both requests. Expect HTTP 413 and `{"error":"The file exceeds the upload size limit."}`.
+1. Check the [prerequisites](README.md#baseline).
+2. Run `npm run verify:api -- limits`.
+3. For the 100 MiB file, expect HTTP 200 and `{"frameCount":2}` in both formats.
+4. For the larger file, expect HTTP 413 and `{"error":"The file exceeds the upload size limit."}` in both formats.
 
 ## Gotchas
 
-The report gives the size of the full request body. Form headers and boundaries increase that size. The application applies the limit to the file alone. An upstream proxy can have a separate request limit.
+The 100 MiB file contains a large ID3v2 tag and two audio frames. The report gives the size of the full request body. Form headers and boundaries increase that size without changing the file size. A proxy can have a separate request limit.

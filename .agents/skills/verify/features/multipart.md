@@ -1,25 +1,31 @@
 # Send a file in a form
 
-A client can send one MP3 in the form field named `file`.
+A client can upload one MP3 in the `file` field.
 
 ## Sub-features
 
-- `mono` counts a mono file with an Info index.
-- `wrong-field` rejects the field name `audio`.
-- `duplicate` rejects a second file.
+The driver checks three forms.
+
+- `mono` contains a mono file with an Info index.
+- `wrong-field` uses the field name `audio`.
+- `duplicate` contains two file parts.
 
 ## How to get to it (user POV)
 
-Send a `multipart/form-data` request to `POST /file-upload`. Select one file in the `file` field.
+Send a `multipart/form-data` request to `POST /file-upload`. Put one MP3 in the `file` field.
 
 ## Driving it with the HTTP driver
 
-**Preconditions** Use the [baseline](README.md#baseline). Run `npm run verify:api -- multipart`.
+1. Check the [prerequisites](README.md#baseline).
+2. Run `npm run verify:api -- multipart`.
+3. Compare each response with the expected result.
 
-- **One file** Send the mono file. Expect HTTP 200 and `{"frameCount":2}`.
-- **Wrong field** Use `audio` as the field name. Expect HTTP 400 and a message that specifies the `file` field.
-- **Two files** Send two `file` parts. Expect HTTP 400 and a message that requests one complete form with one file.
+| Form          | HTTP status | Response body                                               |
+| ------------- | ----------: | ----------------------------------------------------------- |
+| One mono file |         200 | `{"frameCount":2}`                                          |
+| Wrong field   |         400 | `{"error":"Upload one file in the \"file\" field."}`        |
+| Two files     |         400 | `{"error":"Send a complete multipart form with one file."}` |
 
 ## Gotchas
 
-A file name does not set the field name. The first file in the duplicate request is valid. Returning its count would hide the second file.
+The file name and the field name are separate values. Both files in the last form are valid. The service must reject the form even if it can count the first file.

@@ -1,56 +1,67 @@
 ---
 name: mp3-frames
-description: Check the MP3 frame counter after changes to MPEG headers, tags, index frames, chunk handling, or end-of-stream checks. Replay a failing prefix and split.
+description: Check MP3 frame counts after changes to MPEG headers, tags, index frames, chunk boundaries, or end-of-stream checks. Replay a failed case.
 ---
 
 # Check MP3 frame boundaries
 
-A complete prefix must give the same audio frame count at every two-chunk split. All other prefixes must raise `InvalidMp3Error`.
-A wrong result can make a client accept an incomplete upload or report an incorrect count.
+For each prefix in the table, the frame count must be the same at every split. The parser must reject every other prefix with `InvalidMp3Error`. A partial count can make an incomplete upload appear successful.
 
 ## Run the check
 
-From the repository root, use Node.js 24.24.0 and run `npm ci` once. Then run this command.
+Use Node.js 24.24.0. In the repository directory, run `npm ci` once. Then run the [frame checker](../../../verification/frames.ts).
 
 ```sh
 npm run verify:frames
 ```
 
-[The checker](../../../verification/frames.ts) sends two byte slices to the actual TypeScript `countFrames` function. Node can execute the full finite set directly. This avoids a second implementation of the parser.
+Check the report for 254,623 cases. Expect 2,235 counts and 252,388 rejections. Check that all four temporary copies of the parser produce the predicted failures.
 
-For each [fixed byte stream](../../../verification/fixtures.ts) of length N, take every prefix of length 0 through N. Split each prefix at every byte position from 0 through its length. Include empty chunks. The table gives **all** valid prefix lengths in bytes. The number in parentheses is the expected count.
+The checker calls `countFrames` with two chunks. For each [test stream](../../../verification/fixtures.ts), it takes every prefix, including the empty prefix and the full stream. It splits each prefix at every byte boundary, including both ends.
 
-| Stream   |   N | Valid lengths and counts  | Reason                                                                                     |
-| -------- | --: | ------------------------- | ------------------------------------------------------------------------------------------ |
-| `bare`   | 241 | 96 (1), 241 (2)           | The first frame contains a false header. The second frame includes one padding byte.       |
-| `tagged` | 604 | 331 (1), 476 (2), 604 (2) | Skip 139 ID3v2 bytes and a 96-byte Xing frame. Count the two frames. Skip 128 ID3v1 bytes. |
-| `mono`   | 288 | 192 (1), 288 (2)          | Skip the first 96-byte Info frame. Count each 96-byte mono frame after it.                 |
+## Expected counts
 
-At 48 kHz, 32 kbit/s gives 96 bytes. At 48 kbit/s, padding increases 144 bytes to 145. Derive the table from the bytes and the [counting decision](../../../docs/adr/0001-count-audio-frames.md). Never take an expected count from the parser or the index.
+Use the byte lengths and the [frame count rule](../../../docs/adr/0001-count-audio-frames.md) to calculate the expected counts. Never use the parser output or the total in the index.
 
-Expect 254,623 cases, with 2,235 counts and 252,388 rejections. Require four detected faults. The checker changes separate temporary copies of the parser and deletes them on exit. Each fault must give its specified wrong result. A missing edit or a different failure also fails the check.
+| Stream   | Total bytes | Prefix lengths for one frame | Prefix lengths for two frames |
+| -------- | ----------: | ---------------------------: | ----------------------------: |
+| `bare`   |         241 |                           96 |                           241 |
+| `tagged` |         604 |                          331 |                      476, 604 |
+| `mono`   |         288 |                          192 |                           288 |
 
-This bound covers three byte streams with one split. It excludes other byte values, arbitrary chunk sequences, audio decoding, and HTTP. Use [verify](../verify/SKILL.md) for uploads.
+Each stream checks a different boundary.
+
+- `bare` starts with a 96-byte frame that contains a false header. At 48 kHz and 48 kilobits per second, the second frame needs 144 bytes plus one padding byte.
+- `tagged` starts with a 139-byte ID3v2 tag and a 96-byte Xing frame. The two frames in `bare` follow the index. The last 128 bytes form an ID3v1 tag.
+- `mono` starts with a 96-byte Info frame. Each of the two audio frames occupies 96 bytes.
+
+The check covers these three streams and one split per prefix. It excludes other bytes, longer chunk sequences, and audio decoding. Use the [HTTP driver](../verify/SKILL.md) for uploads.
 
 ## Review a failure
 
-1. Open the printed `artifacts/verification/frames-*/report.json`. Find the first counterexample. The checker orders cases by stream, prefix length, then split.
-2. Replay the printed command. For example, run `npm run verify:frames -- bare 95 20`. This sends 20 bytes, then 75 bytes, then ends the upload. The first frame needs 96 bytes. If the final check ignores `skip`, the parser returns 1 with one byte missing.
-3. Compare the fixture bytes with the table. If the bytes or expected boundaries are wrong, document the error and correct the fixture or the table. If the bytes and table agree, report the product defect with the command, input hashes, expected result, and actual result. Keep the failing case. Do not change the product during verification.
-4. If a fault edit no longer matches, inspect the changed source. Move the edit to the equivalent operation. Show that the broken copy still gives the specified failure. Run the complete check again.
+1. Open the `artifacts/verification/frames-*/report.json` path that the checker prints. Find the first counterexample in stream, prefix length, and split order.
+2. Run the replay command from the error message. For example, `npm run verify:frames -- bare 95 20` sends 20 bytes and then 75 bytes. The first frame needs 96 bytes. If the final check ignores `skip`, the parser returns `1` with one byte missing.
+3. Compare the bytes with the table. If a test stream or an expected length is wrong, document and correct the test error.
+4. If the bytes and the table agree, report the parser defect. Include the command, input hashes, expected result, and actual result. Keep the failing case. Leave the product code unchanged during verification.
+
+If a fault no longer applies to the source, find the equivalent operation. Change the edit in the checker. Confirm that the broken copy gives the predicted result. Run the full check again.
 
 ## Coverage and source changes
 
-Last reviewed [src/mp3.ts](../../../src/mp3.ts) at `611daf590b7301b7af71db522730add9c99587d4`.
+The last review of [src/mp3.ts](../../../src/mp3.ts) used commit `611daf590b7301b7af71db522730add9c99587d4`.
 
-| Code             | Checks                                                                             |
-| ---------------- | ---------------------------------------------------------------------------------- |
-| `readHeader`     | Frame length, padding and mono or stereo marker position                           |
-| `id3PayloadSize` | The two size bytes for the 129-byte tag payload                                    |
-| `countFrames`    | Partial headers, payload skips, first index, final tag, incomplete input and count |
+| Function         | Coverage                                                                                        |
+| ---------------- | ----------------------------------------------------------------------------------------------- |
+| `readHeader`     | Frame length, padding, and the position of the mono or stereo marker                            |
+| `id3PayloadSize` | The two nonzero size bytes for the 129-byte tag payload                                         |
+| `countFrames`    | Partial headers, skipped bytes, the first index, the final tag, incomplete input, and the count |
+
+Check for changes since that review.
 
 ```sh
 git diff 611daf590b7301b7af71db522730add9c99587d4 -- src/mp3.ts
 ```
 
-In a shallow clone, compare `git hash-object src/mp3.ts` with `ef9a2aeedfb387a1e277f224f7e08f5e84fdfe55`. Review any difference. For an intended change, confirm the contract first. Update the streams, table, bounds and fault checks together. Check a broken copy and the restored code. Advance the review commit and file hash only after you confirm the checks describe that committed source.
+In a shallow clone, compare `git hash-object src/mp3.ts` with `ef9a2aeedfb387a1e277f224f7e08f5e84fdfe55`. Review each difference.
+
+For an intended change, confirm the new behavior first. Update the streams, table, case totals, and fault checks together. Check a broken copy and the restored code. Update the review commit and file hash only after you confirm that the checks describe the committed code.

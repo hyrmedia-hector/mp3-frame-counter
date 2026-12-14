@@ -1,53 +1,60 @@
 ---
 name: verify
-description: Drive the MP3 frame counter over HTTP on Node and the local Cloudflare Worker. Use after changes to uploads, response bodies, file limits, startup, or deployment code.
+description: Check the MP3 HTTP API on Node.js and the local Cloudflare Worker. Use after changes to uploads, responses, file limits, startup, or deployment code.
 ---
 
 # Verify the MP3 HTTP API
 
 ## Launch
 
-From the repository root, use Git and Node.js 24.24.0. Install the locked dependencies once. Run the complete HTTP check.
+Use a Git checkout and Node.js 24.24.0. Run these commands in the repository directory. You need no account, sample recording, database, or running server.
 
 ```sh
 npm ci
 npm run verify:api
 ```
 
-The driver starts `src/server.ts`, the entry point for `npm start`. It sets `PORT=0` and uses a new empty directory for the working and temporary directories. It reads the address from `Listening on http://127.0.0.1` and the assigned port. It then runs `src/worker.ts` with Wrangler in local mode on a second assigned port. Each instance must pass the discovery check before uploads start.
+The [HTTP driver](../../../verification/api.ts) starts `src/server.ts` with `PORT=0`. It uses one empty directory for the working directory and temporary files. The startup message gives the local address and assigned port.
 
-No account, sample recording, database or running server is necessary. The driver generates the data and stops both instances. It accepts only local addresses and rejects redirects. It does not deploy or test the public domain.
+The driver then starts `src/worker.ts` through Wrangler on a separate local port. Each instance must return the expected upload instructions before the driver sends files. The driver accepts only local addresses and rejects redirects.
 
 ## Doctor
 
-Run `npm run verify:api -- doctor` first if startup or routing fails. It starts fresh instances and sends only `GET /`. Require HTTP 200, a JSON content type and this exact object on both instances.
+If startup or routing fails, run `npm run verify:api -- doctor`. The driver starts fresh instances and sends only `GET /`. Never substitute an existing server on port 3000.
 
-```json
-{
-  "endpoint": "POST /file-upload",
-  "accepts": ["audio/mpeg", "multipart/form-data"],
-  "fileField": "file"
-}
-```
-
-Compare the report revision with `git rev-parse HEAD`. Check `modifiedInputs` and the input hashes. Never substitute a running service on port 3000.
+On both instances, require HTTP 200, a JSON content type, and the exact [upload instructions](../../../docs/api.md#upload-instructions). Compare the report revision with `git rev-parse HEAD`. Check `modifiedInputs` and the input hashes.
 
 ## Drive
 
-Read the [feature map](features/README.md). Use the command for the affected feature. Then run `npm run verify:api` for all 14 requests on each runtime. Use the [frame check](../mp3-frames/SKILL.md) when an upload gives an incorrect count.
+1. Find the affected route and command in the [HTTP checks](features/README.md).
+2. Run the command for that group. Use real HTTP requests. Do not substitute mocks, handler calls, or direct state changes.
+3. Run `npm run verify:api` for all 14 requests on each runtime.
+4. If the count is wrong, run the [frame checker](../mp3-frames/SKILL.md).
 
 ## Evidence
 
-Keep the command, exit status and printed path to `artifacts/verification/api-*/report.json`. Require exit code 0 and `result` equal to `pass`. Match each action ID on both runtimes. Check the request type, size and SHA-256 hash against the fixture. Compare the response status, JSON content type and full body with the expected result.
+Keep the command, exit status, and printed path to `artifacts/verification/api-*/report.json`. Require exit code 0 and a `result` of `pass`.
 
-Use real HTTP requests. Do not replace them with mocks, handler calls or direct state changes. Check that the Node directory has no files after the requests. This observation covers only that directory. The local Worker has no storage bindings. The check does not audit other file systems, Cloudflare edge limits, DNS or TLS.
+Check the following evidence for each run.
+
+- Match each request ID on both runtimes. Compare the status, JSON content type, and full response body with the expected result.
+- For uploads, compare the request type, byte count, and SHA-256 hash with the test data.
+- Check that the Node.js directory contains no files after the requests.
+
+The directory check covers only that directory. The local Worker has no storage bindings. The driver does not check the public domain, Cloudflare network limits, DNS, or TLS.
 
 ## Cleanup
 
-The driver waits for its own Node child to close, removes its temporary directory and calls `worker.stop()` on its own Worker. It does this on errors too. Never stop a process by name. After the command exits, open the report to confirm that the evidence remains. Keep failed reports.
+The driver waits for its Node.js process to close and removes the temporary directory. It calls `worker.stop()` on its own Worker. These steps also run after a failed request.
+
+Never stop a process by name. After the driver exits, open the report to confirm that the evidence remains. Keep failed reports.
 
 ## Helpers
 
-- [HTTP driver](../../../verification/api.ts) runs with `npm run verify:api`. Select `doctor`, `raw`, `multipart`, `errors` or `limits` after `--`.
-- [Frame checker](../../../verification/frames.ts) runs with `npm run verify:frames`.
-- Run `npm run verify` for both checks. The scripts share [synthetic data](../../../verification/fixtures.ts) and a [report writer](../../../verification/evidence.ts).
+Use these commands in the repository directory.
+
+| Command                 | Purpose                                                                                                                              |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run verify:api`    | Run all HTTP checks. Add `--` and one of `doctor`, `raw`, `multipart`, `errors`, or `limits` to select a group.                      |
+| `npm run verify:frames` | Run the [frame checker](../../../verification/frames.ts).                                                                            |
+| `npm run verify`        | Run both checks with the same [test data](../../../verification/fixtures.ts) and [report writer](../../../verification/evidence.ts). |
