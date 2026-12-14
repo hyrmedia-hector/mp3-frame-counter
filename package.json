@@ -1,0 +1,27 @@
+{
+  "name": "mp3-frame-counter",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Count MPEG-1 Layer III audio frames in an MP3 upload.",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/server.ts",
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "check": "npm run typecheck && npm run lint && npm test"
+  },
+  "dependencies": {
+    "@fastify/multipart": "^10.1.10",
+    "fastify": "^5.12.9"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@types/node": "^24.19.5",
+    "typescript": "^7.0.2"
+  }
+}
