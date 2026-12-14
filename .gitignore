@@ -1,5 +1,6 @@
 node_modules/
 coverage/
+artifacts/verification/
 dist/
 *.mp3
 .env
