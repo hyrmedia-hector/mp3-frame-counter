@@ -20,6 +20,8 @@ Compare the `revision` in each report with `git rev-parse HEAD`. Check that `res
 
 For an independent run, open [GitHub Actions](https://github.com/hyrmedia-hector/mp3-frame-counter/actions/workflows/check.yml). Select the commit and download its verification reports. The [workflow](../.github/workflows/check.yml) runs both checks twice and compares each pair of reports byte for byte. Use the SHA-256 hashes in the reports to compare the inputs.
 
+For a performance change, check the frame counts first. Record timings separately because they vary between runs. The [performance report](performance.md) shows how to compare two versions and keep all upload times in the results.
+
 ## Replay a failure
 
 For a parser failure, run the command in the error message. The arguments specify the stream, the number of bytes to send, and the split position.

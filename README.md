@@ -49,6 +49,7 @@ npm run verify
 | HTTP API    | [Upload formats, file limits, and errors](docs/api.md)                       |
 | Test file   | [Compare both upload formats with FFprobe](docs/test-upload.md)              |
 | Code review | [Verify an agent's changes and replay failures](docs/verification.md)        |
+| Performance | [Worker CPU time, upload latency, and parser speed](docs/performance.md)     |
 | Parser      | [Why the sample has 6,089 audio frames](docs/adr/0001-count-audio-frames.md) |
 | Terminology | [MP3 glossary](GLOSSARY.md)                                                  |
 | Cloudflare  | [Run or deploy the Worker](docs/worker.md)                                   |
