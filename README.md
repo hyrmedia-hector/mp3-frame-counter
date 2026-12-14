@@ -2,6 +2,8 @@
 
 `POST /file-upload` counts complete MPEG-1 Layer III audio frames in one MP3 file. The TypeScript service reads the upload as a stream. It does not save the file.
 
+[Try the API](#try-the-live-api) · [Verify a change](#verify-a-change) · [View the CI runs](https://github.com/hyrmedia-hector/mp3-frame-counter/actions/workflows/check.yml)
+
 ## Try the live API
 
 The [public API](https://fh.hyrivera.com/) runs on Cloudflare Workers. Send one MP3 file to `https://fh.hyrivera.com/file-upload`.
@@ -89,7 +91,31 @@ The count excludes a leading Xing or Info index frame and a final ID3v1 tag. The
 
 The parser checks frame boundaries. It does not decode the audio or verify the checksum. It supports standard MPEG-1 Layer III bit rates and sample rates of 32, 44.1, and 48 kHz. It rejects free-format streams because their headers do not specify a bit rate.
 
-## Run the checks
+## Verify a change
+
+A reviewer can reproduce an agent's result from the Git commit alone. Use Node.js 24.24.0 from [`.node-version`](.node-version). Run these commands from a clean checkout.
+
+```sh
+npm ci
+npm run check
+npm run verify
+```
+
+The verification uses fixed bytes and expected results. It needs no AI service, private recording or Cloudflare account.
+
+| Check                                                | What must pass                                                                                                                                                             |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Parser](.agents/skills/mp3-frames/SKILL.md)         | For three fixed streams, check every prefix and every split into two chunks. The parser must return the specified count or reject the prefix. All 254,623 cases must pass. |
+| [Fault detection](verification/frames.ts)            | Break four temporary copies of the parser. Each change must cause its predicted error in header assembly, truncation, padding or index handling.                           |
+| [HTTP API](.agents/skills/verify/features/README.md) | Send 14 requests each to Node and a local Worker. Compare the status, content type and JSON body. Include both upload formats at 100 MiB and one byte over the limit.      |
+
+For example, a frame needs 96 bytes. Send 20 bytes, then 75, and stop. The parser must reject the prefix. A copy that ignores the missing byte returns 1. To replay that input on the current code, run `npm run verify:frames -- bare 95 20`.
+
+Each command in `npm run verify` prints the path to its JSON report under `artifacts/verification/`. Check the revision, `modifiedInputs`, input hashes and results. A report with modified inputs describes local edits. The [CI workflow](.github/workflows/check.yml) runs verification twice, compares each pair of reports byte for byte and uploads the reports. A mismatch fails the job.
+
+These checks cover the specified bytes, splits and [HTTP requests](.agents/skills/verify/SKILL.md). They do not cover every possible MP3, every chunk sequence or the public Cloudflare network.
+
+## Run the development checks
 
 ```sh
 npm run check
