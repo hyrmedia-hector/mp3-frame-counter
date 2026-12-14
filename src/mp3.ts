@@ -2,29 +2,50 @@ export class InvalidMp3Error extends Error {
   override name = "InvalidMp3Error";
 }
 
-const bitRates = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
-const sampleRates = [44100, 48000, 32000];
+const bitRatesKbps = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+const sampleRatesHz = [44100, 48000, 32000];
+const headerBytes = 4;
+const stereoIndexOffset = 36;
+const monoIndexOffset = 21;
+const markerBytes = 4;
 
 function readHeader(bytes: Buffer) {
   const flags = bytes.readUInt8(1);
   const rates = bytes.readUInt8(2);
   const mode = bytes.readUInt8(3);
-  const bitRate = bitRates[rates >> 4];
-  const sampleRate = sampleRates[(rates >> 2) & 3];
+  const bitRate = bitRatesKbps[rates >> 4];
+  const sampleRate = sampleRatesHz[(rates >> 2) & 3];
+  const padding = (rates >> 1) & 1;
+  const isMpeg1Layer3 = bytes[0] === 0xff && (flags & 0xfe) === 0xfa;
+  const reservedEmphasis = (mode & 3) === 2;
 
-  if (bytes[0] !== 0xff || (flags & 0xfe) !== 0xfa || !bitRate || !sampleRate || (mode & 3) === 2) {
+  if (!isMpeg1Layer3 || !bitRate || !sampleRate || reservedEmphasis) {
     throw new InvalidMp3Error("Expected an MPEG-1 Layer III frame header.");
   }
 
-  const length = Math.floor((144000 * bitRate) / sampleRate) + ((rates >> 1) & 1);
-  const indexOffset = 4 + ((flags & 1) === 0 ? 2 : 0) + (mode >> 6 === 3 ? 17 : 32);
+  const length = Math.floor((144000 * bitRate) / sampleRate) + padding;
+  const indexOffset = mode >> 6 === 3 ? monoIndexOffset : stereoIndexOffset;
   return { length, indexOffset };
 }
 
+function id3PayloadSize(header: Buffer): number {
+  const version = header.readUInt8(3);
+  const revision = header.readUInt8(4);
+  const flags = header.readUInt8(5);
+  const sizeBytes = header.subarray(6, 10);
+  if (version < 2 || version > 4 || revision === 255 || sizeBytes.some((byte) => byte > 127)) {
+    throw new InvalidMp3Error("Invalid ID3v2 tag header.");
+  }
+
+  const size = sizeBytes.reduce((size, byte) => size * 128 + byte, 0);
+  const hasFooter = version === 4 && (flags & 0x10) !== 0;
+  return hasFooter ? size + 10 : size;
+}
+
 export async function countFrames(chunks: AsyncIterable<Uint8Array>): Promise<number> {
-  const prefix = Buffer.alloc(42);
+  const prefix = Buffer.alloc(stereoIndexOffset + markerBytes);
   let phase: "start" | "tag" | "header" | "index" | "end" = "start";
-  let needed = 4;
+  let needed = headerBytes;
   let filled = 0;
   let skip = 0;
   let frameLength = 0;
@@ -56,23 +77,9 @@ export async function countFrames(chunks: AsyncIterable<Uint8Array>): Promise<nu
       }
 
       if (phase === "tag") {
-        const version = prefix.readUInt8(3);
-        const revision = prefix.readUInt8(4);
-        const flags = prefix.readUInt8(5);
-        const sizeBytes = prefix.subarray(6, 10);
-        if (
-          version < 2 ||
-          version > 4 ||
-          revision === 255 ||
-          sizeBytes.some((byte) => byte > 127)
-        ) {
-          throw new InvalidMp3Error("Invalid ID3v2 tag header.");
-        }
-
-        skip = sizeBytes.reduce((size, byte) => size * 128 + byte, 0);
-        if (version === 4 && (flags & 0x10) !== 0) skip += 10;
+        skip = id3PayloadSize(prefix);
       } else if (phase === "index") {
-        const marker = prefix.toString("latin1", needed - 4, needed);
+        const marker = prefix.toString("latin1", needed - markerBytes, needed);
         if (marker !== "Xing" && marker !== "Info") frameCount++;
         skip = frameLength - needed;
       } else {
@@ -86,9 +93,9 @@ export async function countFrames(chunks: AsyncIterable<Uint8Array>): Promise<nu
         const { length, indexOffset } = readHeader(prefix);
         const firstFrame = frameLength === 0;
         frameLength = length;
-        if (firstFrame && indexOffset + 4 <= length) {
+        if (firstFrame) {
           phase = "index";
-          needed = indexOffset + 4;
+          needed = indexOffset + markerBytes;
           continue;
         }
         frameCount++;
@@ -96,7 +103,7 @@ export async function countFrames(chunks: AsyncIterable<Uint8Array>): Promise<nu
       }
 
       phase = "header";
-      needed = 4;
+      needed = headerBytes;
       filled = 0;
     }
   }
@@ -104,8 +111,8 @@ export async function countFrames(chunks: AsyncIterable<Uint8Array>): Promise<nu
   if (filled > 0 || skip > 0) {
     throw new InvalidMp3Error("Truncated MP3 data.");
   }
-  if (frameLength === 0) {
-    throw new InvalidMp3Error("The file contains no MPEG frames.");
+  if (frameCount === 0) {
+    throw new InvalidMp3Error("The file contains no MPEG-1 Layer III audio frames.");
   }
   return frameCount;
 }

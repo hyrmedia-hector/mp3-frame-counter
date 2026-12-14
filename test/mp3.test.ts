@@ -40,16 +40,32 @@ test("excludes a leading Xing or Info index at the expected offset", async () =>
   stereo.write("Xing", 36);
   stereo.writeUInt32BE(1, 40);
   stereo.writeUInt32BE(123, 44);
-  const monoWithCrc = frame(417, 0x90, 0xc0, 0xfa);
-  monoWithCrc.write("Info", 23);
+  const mono = frame(417, 0x90, 0xc0);
+  mono.write("Info", 21);
 
-  assert.equal(await countFrames(chunks(Buffer.concat([stereo, monoWithCrc]), 2)), 1);
-  assert.equal(await countFrames(chunks(Buffer.concat([monoWithCrc, stereo]), 5)), 1);
-  assert.equal(await countFrames(chunks(stereo)), 0);
+  assert.equal(await countFrames(chunks(Buffer.concat([stereo, frame(), frame()]), 2)), 2);
+  assert.equal(await countFrames(chunks(Buffer.concat([mono, frame()]), 5)), 1);
+  assert.equal(await countFrames(chunks(Buffer.concat([frame(), stereo]))), 2);
 
   const misplaced = frame();
   misplaced.write("Xing", 21);
   assert.equal(await countFrames(chunks(misplaced)), 1);
+});
+
+test("a CRC does not move the Xing or Info marker in a LAME index frame", async () => {
+  const stereo = frame(417, 0x90, 0x64, 0xfa);
+  stereo.write("Xing", 36);
+  const mono = frame(417, 0x90, 0xc0, 0xfa);
+  mono.write("Info", 21);
+  for (const index of [stereo, mono]) {
+    assert.equal(await countFrames(chunks(Buffer.concat([index, frame()]))), 1);
+  }
+});
+
+test("rejects an index frame without any audio", async () => {
+  const index = frame();
+  index.write("Xing", 36);
+  await assert.rejects(countFrames(chunks(index)), InvalidMp3Error);
 });
 
 test("rejects missing, unsupported, corrupt, and incomplete frame data", async () => {
