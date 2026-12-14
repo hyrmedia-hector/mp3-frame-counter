@@ -87,3 +87,12 @@ await test("rejects missing, unsupported, corrupt, and incomplete frame data", a
     inputs.map((input) => assert.rejects(countFrames(chunks(input, 7)), InvalidMp3Error)),
   );
 });
+
+await test("skips a Xing index after ID3 even when all headers fit in one chunk", async () => {
+  const id3 = Buffer.from([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 0]);
+  const index = frame();
+  index.write("Xing", 36);
+  const file = Buffer.concat([id3, index, frame(), frame()]);
+  assert.equal(await countFrames(chunks(file)), 2);
+  await assert.rejects(countFrames(chunks(file.subarray(0, -1))), InvalidMp3Error);
+});

@@ -9,23 +9,21 @@ const stereoIndexOffset = 36;
 const monoIndexOffset = 21;
 const markerBytes = 4;
 
-function readHeader(bytes: Buffer) {
-  const flags = bytes.readUInt8(1);
-  const rates = bytes.readUInt8(2);
-  const mode = bytes.readUInt8(3);
+function frameSize(bytes: Uint8Array, offset: number) {
+  const flags = bytes[offset + 1] ?? 0;
+  const rates = bytes[offset + 2] ?? 0;
+  const mode = bytes[offset + 3] ?? 0;
   const bitRate = bitRatesKbps[rates >> 4];
   const sampleRate = sampleRatesHz[(rates >> 2) & 3];
   const padding = (rates >> 1) & 1;
-  const isMpeg1Layer3 = bytes[0] === 0xff && (flags & 0xfe) === 0xfa;
+  const isMpeg1Layer3 = bytes[offset] === 0xff && (flags & 0xfe) === 0xfa;
   const reservedEmphasis = (mode & 3) === 2;
 
   if (!isMpeg1Layer3 || !bitRate || !sampleRate || reservedEmphasis) {
     throw new InvalidMp3Error("Expected an MPEG-1 Layer III frame header.");
   }
 
-  const length = Math.floor((144000 * bitRate) / sampleRate) + padding;
-  const indexOffset = mode >> 6 === 3 ? monoIndexOffset : stereoIndexOffset;
-  return { length, indexOffset };
+  return Math.floor((144000 * bitRate) / sampleRate) + padding;
 }
 
 function id3PayloadSize(header: Buffer): number {
@@ -64,6 +62,23 @@ export async function countFrames(chunks: AsyncIterable<Uint8Array>): Promise<nu
         throw new InvalidMp3Error("Unexpected data after the ID3v1 tag.");
       }
 
+      // After the index check, most headers fit in the current chunk.
+      // Split headers and a possible ID3v1 tag still use the prefix buffer.
+      if (
+        phase === "header" &&
+        frameLength > 0 &&
+        filled === 0 &&
+        chunk.length - offset >= headerBytes &&
+        chunk[offset] === 0xff
+      ) {
+        const length = frameSize(chunk, offset);
+        frameCount++;
+        const consumed = Math.min(length, chunk.length - offset);
+        offset += consumed;
+        skip = length - consumed;
+        continue;
+      }
+
       const size = Math.min(needed - filled, chunk.length - offset);
       prefix.set(chunk.subarray(offset, offset + size), filled);
       filled += size;
@@ -90,11 +105,12 @@ export async function countFrames(chunks: AsyncIterable<Uint8Array>): Promise<nu
           continue;
         }
 
-        const { length, indexOffset } = readHeader(prefix);
+        const length = frameSize(prefix, 0);
         const firstFrame = frameLength === 0;
         frameLength = length;
         if (firstFrame) {
           phase = "index";
+          const indexOffset = prefix.readUInt8(3) >> 6 === 3 ? monoIndexOffset : stereoIndexOffset;
           needed = indexOffset + markerBytes;
           continue;
         }
