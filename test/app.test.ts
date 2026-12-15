@@ -162,3 +162,23 @@ await test("rejects incomplete requests early and closes the connection", async 
     }),
   );
 });
+
+await test("shutdown stops an unfinished upload", { timeout: 5000 }, async (t) => {
+  const app = buildApp();
+  const origin = await app.listen({ host: "127.0.0.1", port: 0 });
+  const started = once(app.server, "request");
+  const outgoing = request(`${origin}/file-upload`, {
+    method: "POST",
+    headers: { "content-type": "audio/mpeg", "transfer-encoding": "chunked" },
+  });
+  t.after(async () => {
+    outgoing.destroy();
+    await app.close();
+  });
+  const disconnected = once(outgoing, "error");
+  outgoing.write(frame);
+  await started;
+  await app.close();
+  const [error] = await disconnected;
+  assert.equal(error.code, "ECONNRESET");
+});
