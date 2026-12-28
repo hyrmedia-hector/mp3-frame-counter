@@ -17,7 +17,7 @@ Send a `multipart/form-data` request to `POST /file-upload`. Put one MP3 in the 
 ## Driving it with the HTTP driver
 
 1. Check the [prerequisites](README.md#baseline).
-2. Run `npm run verify:api -- multipart`.
+2. Run `pnpm run verify:api multipart`.
 3. Compare each response with the expected result.
 
 | Form          | HTTP status | Response body                                               |

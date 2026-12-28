@@ -16,13 +16,13 @@ The repository does not include the recording. You can [generate a test file and
 
 ## Run the service locally
 
-Use Git, npm, and Node.js 24 or later. GitHub Actions uses the [version in `.node-version`](.node-version).
+Use Git, pnpm, and Node.js 24 or later. GitHub Actions uses the [version in `.node-version`](.node-version).
 
 ```sh
 git clone https://github.com/hyrmedia-hector/mp3-frame-counter.git
 cd mp3-frame-counter
-npm ci
-npm start
+pnpm install --frozen-lockfile
+pnpm start
 ```
 
 Wait for `Listening on http://127.0.0.1:3000`. In a second terminal, send the file from the directory that contains it.
@@ -36,8 +36,8 @@ curl -i -F 'file=@sample (2).mp3' http://127.0.0.1:3000/file-upload
 Run both commands in the repository directory. The checks generate their own test data.
 
 ```sh
-npm run check
-npm run verify
+pnpm run check
+pnpm run verify
 ```
 
 [GitHub Actions](https://github.com/hyrmedia-hector/mp3-frame-counter/actions/workflows/check.yml) runs verification twice. The job fails unless the JSON reports match byte for byte.

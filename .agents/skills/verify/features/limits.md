@@ -16,7 +16,7 @@ Send the MP3 to `POST /file-upload` as the request body or in the `file` form fi
 ## Driving it with the HTTP driver
 
 1. Check the [prerequisites](README.md#baseline).
-2. Run `npm run verify:api -- limits`.
+2. Run `pnpm run verify:api limits`.
 3. At 100 MiB, expect HTTP 200 for both files. Check for `{"frameCount":2}` on the raw upload and `{"frameCount":1092266}` on the form upload.
 4. For the larger file, expect HTTP 413 and `{"error":"The file exceeds the upload size limit."}` in both formats.
 

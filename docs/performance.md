@@ -57,7 +57,7 @@ The [Worker](../src/worker.ts) now uses the Fetch API directly. It combines smal
 | Worker bundle size after gzip compression | 283.18 KiB | 14.74 KiB | 95% smaller |
 | Median time to parse 100 MiB locally      |   72.33 ms |   5.41 ms |  13× faster |
 
-To check the bundle size, run `npm ci` and `npm run deploy -- --dry-run` at each commit. Compare the `gzip` values that Wrangler prints. A dry run does not deploy the Worker.
+To check the bundle size, run `pnpm install --frozen-lockfile` and `pnpm run deploy --dry-run` at each commit. Compare the `gzip` values that Wrangler prints. A dry run does not deploy the Worker.
 
 After it checks the first frame for an index, the [parser](../src/mp3.ts) reads complete headers in place. The local test timed only `countFrames` on Node.js 24.24.0. It used the median of five runs after one warm-up run.
 

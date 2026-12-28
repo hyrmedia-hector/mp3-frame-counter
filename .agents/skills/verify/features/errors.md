@@ -17,7 +17,7 @@ Send an invalid request to `POST /file-upload`. Correct the content type or file
 ## Driving it with the HTTP driver
 
 1. Check the [prerequisites](README.md#baseline).
-2. Run `npm run verify:api -- errors`.
+2. Run `pnpm run verify:api errors`.
 3. Compare the responses in request order.
 
 | Request                             | HTTP status | Response body                                        |
