@@ -131,7 +131,7 @@ await verify("frames", async (record) => {
     if (result.actual !== result.expected) {
       record({ counterexample: result });
       throw new Error(
-        `Replay with npm run verify:frames -- ${result.vector} ${result.end} ${result.cut}. Expected ${result.expected}, got ${result.actual}.`,
+        `Replay with pnpm run verify:frames ${result.vector} ${result.end} ${result.cut}. Expected ${result.expected}, got ${result.actual}.`,
       );
     }
     if (typeof result.actual === "number") accepted++;

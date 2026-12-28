@@ -9,10 +9,10 @@ For each prefix in the table, the frame count must be the same at every split. T
 
 ## Run the check
 
-Use Node.js 24.24.0. In the repository directory, run `npm ci` once. Then run the [frame checker](../../../verification/frames.ts).
+Use Node.js 24.24.0. In the repository directory, run `pnpm install --frozen-lockfile` once. Then run the [frame checker](../../../verification/frames.ts).
 
 ```sh
-npm run verify:frames
+pnpm run verify:frames
 ```
 
 Check the report for 254,623 cases. Expect 2,235 counts and 252,388 rejections. Check that all four temporary copies of the parser produce the predicted failures.
@@ -40,7 +40,7 @@ The check covers these three streams and one split per prefix. It excludes other
 ## Review a failure
 
 1. Open the `artifacts/verification/frames-*/report.json` path that the checker prints. Find the first counterexample in stream, prefix length, and split order.
-2. Run the replay command from the error message. For example, `npm run verify:frames -- bare 95 20` sends 20 bytes and then 75 bytes. The first frame needs 96 bytes. If the final check ignores `skip`, the parser returns `1` with one byte missing.
+2. Run the replay command from the error message. For example, `pnpm run verify:frames bare 95 20` sends 20 bytes and then 75 bytes. The first frame needs 96 bytes. If the final check ignores `skip`, the parser returns `1` with one byte missing.
 3. Compare the bytes with the table. If a test stream or an expected length is wrong, document and correct the test error.
 4. If the bytes and the table agree, report the parser defect. Include the command, input hashes, expected result, and actual result. Keep the failing case. Leave the product code unchanged during verification.
 

@@ -9,18 +9,18 @@
     "dev:worker": "wrangler dev",
     "deploy": "wrangler deploy",
     "test": "node --test test/*.test.ts",
-    "verify": "npm run verify:frames && npm run verify:api",
+    "verify": "pnpm run verify:frames && pnpm run verify:api",
     "verify:frames": "node verification/frames.ts",
     "verify:api": "node verification/api.ts",
     "typecheck": "wrangler types && tsc --noEmit",
     "lint": "oxlint . && biome check .",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",
-    "check": "npm run typecheck && npm run format:check && npm run lint && npm test"
+    "check": "pnpm run typecheck && pnpm run format:check && pnpm run lint && pnpm test"
   },
   "dependencies": {
     "@fastify/busboy": "^3.2.7",
-    "effect": "latest",
+    "effect": "4.2.1",
     "fastify": "^5.12.9"
   },
   "devDependencies": {
@@ -34,5 +34,6 @@
   },
   "engines": {
     "node": ">=24"
-  }
+  },
+  "packageManager": "pnpm@12.31.0"
 }

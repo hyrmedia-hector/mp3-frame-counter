@@ -13,7 +13,7 @@ Send `GET /` without a request body.
 ## Driving it with the HTTP driver
 
 1. Check the [prerequisites](README.md#baseline).
-2. Run `npm run verify:api -- doctor`.
+2. Run `pnpm run verify:api doctor`.
 3. On each runtime, compare the HTTP 200 response with the [upload instructions](../../../../docs/api.md#upload-instructions).
 
 ## Gotchas

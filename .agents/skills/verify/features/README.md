@@ -10,14 +10,14 @@ Use a Git checkout, Node.js 24.24.0, and the [locked dependencies](../SKILL.md#l
 
 Each group includes one request to `GET /`. The full run sends that request once per runtime.
 
-| User action                                | Command                           | Requests per runtime |
-| ------------------------------------------ | --------------------------------- | -------------------: |
-| [Find the upload route](discovery.md)      | `npm run verify:api -- doctor`    |                    1 |
-| [Send the MP3 as the request body](raw.md) | `npm run verify:api -- raw`       |                    3 |
-| [Send a file in a form](multipart.md)      | `npm run verify:api -- multipart` |                    4 |
-| [Correct an invalid upload](errors.md)     | `npm run verify:api -- errors`    |                    5 |
-| [Check the file size limit](limits.md)     | `npm run verify:api -- limits`    |                    5 |
-| Run all checks                             | `npm run verify:api`              |                   14 |
+| User action                                | Command                         | Requests per runtime |
+| ------------------------------------------ | ------------------------------- | -------------------: |
+| [Find the upload route](discovery.md)      | `pnpm run verify:api doctor`    |                    1 |
+| [Send the MP3 as the request body](raw.md) | `pnpm run verify:api raw`       |                    3 |
+| [Send a file in a form](multipart.md)      | `pnpm run verify:api multipart` |                    4 |
+| [Correct an invalid upload](errors.md)     | `pnpm run verify:api errors`    |                    5 |
+| [Check the file size limit](limits.md)     | `pnpm run verify:api limits`    |                    5 |
+| Run all checks                             | `pnpm run verify:api`           |                   14 |
 
 ## Proof
 

@@ -18,7 +18,8 @@ export async function verify(name: string, run: (record: RecordCheck) => Promise
   const checks: object[] = [];
   const files = [
     "package.json",
-    "package-lock.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
     "wrangler.jsonc",
     "src/app.ts",
     "src/upload.ts",

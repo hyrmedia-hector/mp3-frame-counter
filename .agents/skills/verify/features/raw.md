@@ -16,7 +16,7 @@ Send the file to `POST /file-upload` with `Content-Type: audio/mpeg`.
 ## Driving it with the HTTP driver
 
 1. Check the [prerequisites](README.md#baseline).
-2. Run `npm run verify:api -- raw`.
+2. Run `pnpm run verify:api raw`.
 3. Check that the 96-byte file gives HTTP 200 and `{"frameCount":1}`.
 4. Check that the 604-byte file gives HTTP 200 and `{"frameCount":2}`.
 
